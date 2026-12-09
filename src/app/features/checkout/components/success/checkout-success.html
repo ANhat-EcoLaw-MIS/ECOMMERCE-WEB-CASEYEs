@@ -41,8 +41,8 @@
 
     <div class="order-snapshot-pill">
       <span class="pill-label">Mã đơn hàng:</span>
-      <strong class="pill-code">#{{ order.orderCode }}</strong>
-      <button type="button" class="btn-icon-copy" (click)="copyText(order.orderCode, 'Mã đơn hàng')">
+      <strong class="pill-code">{{ checkoutService.placedOrderCode() ?? order.orderCode }}</strong>
+      <button type="button" class="btn-icon-copy" (click)="copyText(checkoutService.placedOrderCode() ?? order.orderCode, 'Mã đơn hàng')">
         <span class="material-symbols-outlined">content_copy</span>
       </button>
       <div class="pill-divider"></div>
@@ -157,7 +157,7 @@
         <div class="share-actions">
           <button type="button" class="btn-share" (click)="copyText(order.orderCode, 'Link khoe ốp')">Story IG</button>
           <button type="button" class="btn-share" (click)="copyText(order.orderCode, 'Link khoe ốp')">TikTok</button>
-          <button type="button" class="btn-share" (click)="copyText(order.orderCode, 'Mã đơn')">Sao chép</button>
+          <button type="button" class="btn-share" (click)="copyText(checkoutService.placedOrderCode() ?? order.orderCode, 'Mã đơn')">Sao chép</button>
         </div>
       </div>
     </div>

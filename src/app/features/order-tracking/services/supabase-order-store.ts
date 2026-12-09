@@ -1,7 +1,9 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { SyncChannel } from './sync-channel';
 import { SUPABASE_CLIENT } from '../../../core/supabase/supabase.client';
-import { resolveProductImage } from '../../shop/catalog';
+import { ACCESSORIES, DESIGNS, resolveProductImage, variantPrice } from '../../shop/catalog';
+import { PHONE_MODELS_DATA } from '../../../shared/devices/devices';
+import { UNIFIED_STUDIO_PRICE } from '../../design-studio/services/studio-state';
 import { Result, fail, ok } from '../../../core/supabase/supabase.types';
 import {
   ActorType,
@@ -97,7 +99,7 @@ export function mapOrderRow(r: Row): Order {
     paymentMethod: r['payment_method'] === 'cod' ? 'COD' : 'QR_Transfer',
     paymentStatus: r['payment_status'] === 'paid' ? 'Paid' : 'Unpaid',
     paymentTxnRef: opt(r['payment_txn_ref']),
-    goodsTotal: n(r['goods_total']),
+    goodsTotal: items.reduce((sum, i) => sum + shopPrice(s(i['name']), s(i['phone_model']), i['design_id'] != null, n(i['unit_price'])) * n(i['qty']), 0),
     discount: n(r['discount']) || undefined,
     shipping: {
       fee,
@@ -140,7 +142,7 @@ export function mapOrderRow(r: Row): Order {
         baseSku: s(i['variant_id'] ?? i['design_id']),
         isCustom: custom,
         quantity: n(i['qty']),
-        unitPrice: n(i['unit_price']),
+        unitPrice: shopPrice(s(i['name']), s(i['phone_model']), custom, n(i['unit_price'])),
         // Rows saved before the asset change still point at deleted /products/*.webp files.
         imageUrl: resolveProductImage(opt(i['image_url']), custom ? undefined : s(i['name'])),
         design: custom
@@ -346,6 +348,21 @@ const RPC_MESSAGES: Record<string, string> = {
   product_not_found: 'Sản phẩm không còn bán.',
   design_not_found: 'Không tìm thấy bản thiết kế.',
 };
+
+/**
+ * Price from the /shop price list (order lines are named `Artwork - Model · Color`, accessories by name,
+ * custom cases = studio flat price). Anything not in the list (e.g. gift wrap) keeps the stored price.
+ */
+function shopPrice(name: string, model: string, custom: boolean, stored: number): number {
+  if (custom) return UNIFIED_STUDIO_PRICE;
+  const acc = ACCESSORIES.find((a) => a.name === name);
+  if (acc) return acc.price;
+  const [artwork, variant = ''] = name.split(' - ');
+  const design = DESIGNS.find((d) => d.name === artwork);
+  const color = variant.split(' · ')[1];
+  const sku = PHONE_MODELS_DATA.find((m) => m.name === model)?.skus.find((k) => k.colorName === color);
+  return design && sku ? variantPrice(design, sku) : stored;
+}
 
 function rpcMessage(raw: string): string {
   const key = Object.keys(RPC_MESSAGES).find((k) => raw.includes(k));
